@@ -24,11 +24,15 @@ import sys
 import os
 import ctypes
 import functools
+import threading
 from nmap3.exceptions import NmapNotInstalledError
 
 __author__ = 'Wangolo Joel (inquiry@nmapper.com)'
 __version__ = '1.9.3'
 __last_modification__ = 'Jun/06/2025'
+
+# 用于get_nmap_path的线程锁
+get_nmap_path_lock = threading.Lock()
 
 def get_nmap_path(path:str='') -> str: 
     """
@@ -46,17 +50,18 @@ def get_nmap_path(path:str='') -> str:
     else:
         cmd = "which nmap"
     args = shlex.split(cmd)
-    sub_proc = subprocess.Popen(args, stdout=subprocess.PIPE)
+    
+    with get_nmap_path_lock:
+        sub_proc = subprocess.Popen(args, stdout=subprocess.PIPE)
+        output, e = sub_proc.communicate(timeout=15)
+        if e:
+            print(e)
 
-    output, e = sub_proc.communicate(timeout=15)
-    if e:
-        print(e)
-
-    if not output:
-        raise NmapNotInstalledError(path=path)
-    if os_type == 'win32':
-        return output.decode('utf8').strip().replace("\\", "/")
-    return output.decode('utf8').strip()
+        if not output:
+            raise NmapNotInstalledError(path=path)
+        if os_type == 'win32':
+            return output.decode('utf8').strip().replace("\\", "/")
+        return output.decode('utf8').strip()
 
 def get_nmap_version():
     nmap = get_nmap_path()
